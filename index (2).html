@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>معمل تفريغ الصوت العربي</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1b2537; --card2: #16202f; --line: #2b3a52;
+    --txt: #eef3fb; --dim: #9fb0c9; --accent: #4ade80; --accent2: #60a5fa;
+    --warn: #fbbf24; --cloud: #c084fc;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 12px 40px; background: var(--bg); color: var(--txt);
+    font-family: "Segoe UI", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+    font-size: 16px; line-height: 1.6;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  .sub { color: var(--dim); margin: 0 0 14px; font-size: .9rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button, .btn {
+    flex: 1 1 auto; min-height: 48px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card2); color: var(--txt); font-family: inherit; font-size: 1rem;
+    padding: 10px 14px; cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #06240f; border-color: var(--accent); font-weight: 700; }
+  button.rec-on { background: #ef4444; border-color: #ef4444; color: #fff; font-weight: 700; }
+  #run { width: 100%; margin-top: 12px; }
+  audio { width: 100%; margin-top: 10px; }
+  .meta { color: var(--dim); font-size: .88rem; margin-top: 8px; min-height: 1.4em; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1100px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .tile h2 { font-size: .98rem; margin: 0; display: flex; gap: 6px; align-items: baseline; }
+  .tile .n { color: var(--dim); font-size: .8rem; }
+  .badges { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: .72rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  .badge.local { color: var(--accent); border-color: rgba(74,222,128,.4); }
+  .badge.cloud { color: var(--cloud); border-color: rgba(192,132,252,.45); }
+  .badge.link { color: var(--warn); border-color: rgba(251,191,36,.45); }
+  .status { margin-top: 8px; font-size: .86rem; color: var(--accent2); min-height: 1.3em; }
+  .status.busy { color: var(--warn); }
+  .status.ok { color: var(--accent); }
+  .status.err { color: #f87171; }
+  .out {
+    margin-top: 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px; min-height: 84px; white-space: pre-wrap; word-break: break-word; font-size: .98rem;
+  }
+  .out:empty::after { content: "لسه مفيش نص…"; color: var(--dim); }
+  .out .interim { color: var(--dim); }
+  .stat { margin-top: 8px; color: var(--dim); font-size: .8rem; min-height: 1.2em; }
+  .timing { margin-top: 6px; color: var(--accent2); font-size: .8rem; min-height: 1.2em; }
+  .note { color: var(--dim); font-size: .84rem; line-height: 1.7; }
+  .note b { color: var(--txt); }
+  .note ul { padding-inline-start: 18px; margin: 8px 0 0; }
+  .note a, .tile a { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<h1>معمل تفريغ الصوت العربي</h1>
+<p class="sub">دوس المايك مرة واحدة، وكل النماذج بتفرّغ نفس الصوت. أو ارفع ملف أو جرّب عيّنة.</p>
+
+<div class="card">
+  <div class="row">
+    <button id="rec">🎙️ ابدأ التسجيل</button>
+    <label class="btn" for="file" style="text-align:center;line-height:26px">📁 ارفع ملف</label>
+    <input id="file" type="file" accept="audio/*" hidden>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button data-sample="eg1">عيّنة مصرية قصيرة</button>
+    <button data-sample="eg2">عيّنة مصرية أطول</button>
+    <button data-sample="msa">عيّنة فصحى</button>
+  </div>
+  <audio id="player" controls hidden></audio>
+  <div class="meta" id="meta">مستني صوت…</div>
+  <button id="run" class="primary" disabled>شغّل على كل النماذج</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="card note">
+  <b>قبل ما تحكم:</b>
+  <ul>
+    <li>اللي مكتوب عليه «على الجهاز» بيشتغل جوه المتصفح بعد أول تحميل، والصوت مش بيطلع من موبايلك. اللي مكتوب عليه «سحابة» بيبعت الصوت لسيرفر الشركة.</li>
+    <li>أول تشغيل بيحمّل النموذج (الأحجام مكتوبة على كل كارت)، وبعدها بيبقى في كاش المتصفح. أول مرة أبطأ من اللي بعدها.</li>
+    <li>النماذج اللي مش متاح لها نسخة تشتغل في المتصفح مكتوب عليها «لينك برّه» — مفيش كارت بيفشل.</li>
+    <li>المايك والتفريغ الحي محتاجين HTTPS وميكروفون حقيقي؛ على الموبايل استخدم كروم.</li>
+  </ul>
+</div>
+
+<div class="card note">
+  العيّنات: «مصري» مقاطع من FLEURS (ar_eg) من جوجل (CC BY 4.0) — أصوات مصرية. «فصحى» مقتطف من مقال مقروء من ويكيميديا كومنز (Riadismet، CC BY-SA 3.0).
+</div>
+
+<script>
+const TILES = [
+  {
+    key: 'webspeech', n: '١', name: 'Web Speech API (المتصفح)',
+    badges: [['cloud', 'سحابة · بتتبعت لجوجل'], ['', 'تحميل: صفر']],
+    desc: 'تفريغ لحظي كلمة بكلمة، زي الكيبورد بتاع الموبايل. بيشتغل في كروم.',
+    kind: 'webspeech',
+  },
+  { key: 'tiny', n: '٢', name: 'whisper-tiny', badges: [['local', 'على الجهاز'], ['', '~41 ميجا']], desc: 'أصغر Whisper: أسرع ودقته أقل.', kind: 'whisper', model: 'Xenova/whisper-tiny' },
+  { key: 'base', n: '٣', name: 'whisper-base', badges: [['local', 'على الجهاز'], ['', '~77 ميجا']], desc: 'Whisper أكبر: دقة أعلى وأبطأ.', kind: 'whisper', model: 'Xenova/whisper-base' },
+  { key: 'moonshine', n: '٤', name: 'moonshine-tiny-ar', badges: [['local', 'على الجهاز'], ['', '~28 ميجا']], desc: 'مش Whisper: عربي بس، للجمل القصيرة.', kind: 'moonshine', model: 'onnx-community/moonshine-tiny-ar-ONNX' },
+  { key: 'small', n: '٥', name: 'whisper-small', badges: [['local', 'على الجهاز'], ['', '~250 ميجا']], desc: 'أكبر وأدق Whisper بيشتغل في المتصفح. تحميله تقيل على الموبايل.', kind: 'whisper', model: 'Xenova/whisper-small' },
+  { key: 'mbase', n: '٦', name: 'moonshine-base-ar', badges: [['link', 'لينك برّه']], desc: 'أكبر من tiny وأحسن، بس مفيش نسخة ONNX للمتصفح.', link: 'https://huggingface.co/spaces/k2-fsa/web-assembly-vad-asr-sherpa-onnx-moonshine-v2-base-ar', linkLabel: 'جرّبه على Space بتاع sherpa-onnx' },
+  { key: 'vosk', n: '٧', name: 'Vosk (vosk-browser)', badges: [['link', 'لينك برّه']], desc: 'نموذج عربي بيشتغل في المتصفح، بس الموديل نفسه مش مستضاف هنا.', link: 'https://alphacephei.com/vosk/models', linkLabel: 'موديلات Vosk العربية' },
+  { key: 'wav2vec', n: '٨', name: 'wav2vec2 عربي (CTC)', badges: [['link', 'لينك برّه']], desc: 'مفيش نسخة ONNX منشورة للموديلات العربية دي.', link: 'https://huggingface.co/models?search=wav2vec2%20arabic', linkLabel: 'موديلات wav2vec2 العربية' },
+  { key: 'zipformer', n: '٩', name: 'sherpa-onnx zipformer', badges: [['link', 'لينك برّه']], desc: 'باكدج WASM لكل موديل على حدة، مش بياخد ملفات من موقع تاني.', link: 'https://k2-fsa.github.io/sherpa-onnx/wasm/index.html', linkLabel: 'صفحة sherpa-onnx WASM' },
+  { key: 'cohere', n: '١٠', name: 'Cohere Transcribe (عربي)', badges: [['link', 'لينك برّه']], desc: '١٤ لغة منهم العربي، بس النسخ المتاحة int8 لـ sherpa مش ONNX للمتصفح.', link: 'https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026', linkLabel: 'موديل Cohere العربي' },
+];
+
+const els = {
+  rec: document.getElementById('rec'),
+  file: document.getElementById('file'),
+  player: document.getElementById('player'),
+  meta: document.getElementById('meta'),
+  run: document.getElementById('run'),
+  grid: document.getElementById('grid'),
+};
+
+let audio = null;
+let duration = 0;
+let busy = false;
+let recorder = null;
+let chunks = [];
+let recognition = null;
+let recActive = false;
+
+function el(key, cls) { return document.querySelector('#tile-' + key + ' .' + cls); }
+
+function build() {
+  els.grid.innerHTML = TILES.map((t) => {
+    const badges = t.badges.map(([c, label]) => '<span class="badge ' + c + '">' + label + '</span>').join('');
+    const body = t.link
+      ? '<div class="status">مش شغال هنا</div><div class="out"><a href="' + t.link + '" target="_blank" rel="noopener">' + (t.linkLabel || t.link) + '</a></div>'
+      : '<div class="status">جاهز</div><div class="out"></div><div class="timing"></div>';
+    return '<section class="tile" id="tile-' + t.key + '">' +
+      '<h2><span class="n">' + t.n + '</span> ' + t.name + '</h2>' +
+      '<div class="badges">' + badges + '</div>' +
+      '<div class="stat" style="margin-top:6px">' + t.desc + '</div>' +
+      body + '</section>';
+  }).join('');
+}
+build();
+
+function setStatus(key, text, cls) {
+  const s = el(key, 'status');
+  s.textContent = text;
+  s.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function wavBlob(samples, sr) {
+  const len = samples.length;
+  const buf = new ArrayBuffer(44 + len * 2);
+  const v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); w(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) {
+    const x = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+async function decodeToMono16k(arrayBuffer) {
+  const tmp = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await tmp.decodeAudioData(arrayBuffer.slice(0));
+  if (tmp.close) tmp.close();
+  const len = Math.max(1, Math.ceil(decoded.duration * 16000));
+  const off = new OfflineAudioContext(1, len, 16000);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start();
+  const rendered = await off.startRendering();
+  return { audio: rendered.getChannelData(0).slice(0), duration: decoded.duration };
+}
+
+function resetTiles() {
+  TILES.forEach((t) => {
+    if (t.link) return;
+    if (t.kind === 'webspeech') return;
+    el(t.key, 'out').textContent = '';
+    el(t.key, 'stat').textContent = '';
+    setStatus(t.key, 'جاهز');
+  });
+}
+
+function setAudio(audioArr, dur, label) {
+  audio = audioArr;
+  duration = dur;
+  els.meta.textContent = label + ' · مدة الصوت ' + dur.toFixed(1) + ' ث';
+  els.player.src = URL.createObjectURL(wavBlob(audioArr, 16000));
+  els.player.hidden = false;
+  els.run.disabled = false;
+  resetTiles();
+}
+
+async function useAudioBuffer(arrayBuffer, label) {
+  els.meta.textContent = 'بنجهّز الصوت…';
+  try {
+    const res = await decodeToMono16k(arrayBuffer);
+    setAudio(res.audio, res.duration, label);
+  } catch (e) {
+    els.meta.textContent = 'مش عارف أقرا الملف ده. جرّب ملف تاني (mp3 / wav / m4a).';
+    console.error(e);
+  }
+}
+
+els.file.addEventListener('change', async (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  await useAudioBuffer(await f.arrayBuffer(), f.name);
+});
+
+const SAMPLES = {
+  eg1: { label: 'عيّنة مصرية قصيرة (٨ ث)', url: 'eg_short.mp3' },
+  eg2: { label: 'عيّنة مصرية أطول (١٥ ث)', url: 'eg_long.mp3' },
+  msa: { label: 'عيّنة فصحى (١٠ ث)', url: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Leisure_Spoken_Arabic_article.ogg', start: 4.9, end: 15.1 },
+};
+
+document.querySelectorAll('[data-sample]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const s = SAMPLES[btn.dataset.sample];
+    const all = document.querySelectorAll('[data-sample]');
+    all.forEach((b) => { b.disabled = true; });
+    els.meta.textContent = 'بنحمّل العيّنة…';
+    try {
+      const r = await fetch(s.url);
+      if (!r.ok) throw new Error('http ' + r.status);
+      const raw = await r.arrayBuffer();
+      const res = await decodeToMono16k(raw);
+      let cut = res.audio;
+      let dur = res.duration;
+      if (s.end) {
+        cut = res.audio.slice(Math.floor(s.start * 16000), Math.floor(s.end * 16000));
+        dur = cut.length / 16000;
+      }
+      setAudio(cut, dur, s.label);
+    } catch (e) {
+      els.meta.textContent = 'مش عارف أجيب العيّنة دلوقتي. جرّب ترفع ملف من جهازك.';
+      console.error(e);
+    } finally {
+      all.forEach((b) => { b.disabled = false; });
+    }
+  });
+});
+
+// ---- Web Speech (live, cloud) ----
+function startWebSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setStatus('webspeech', 'المتصفح ده مش بيدعم Web Speech. جرّب كروم على الموبايل.', 'err');
+    return;
+  }
+  try {
+    recognition = new SR();
+    recognition.lang = 'ar-EG';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    const out = el('webspeech', 'out');
+    out.innerHTML = '<span class="interim">بسمع…</span>';
+    let finalText = '';
+    recognition.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finalText += r[0].transcript + ' ';
+        else interim += r[0].transcript;
+      }
+      out.innerHTML = '<span>' + finalText + '</span><span class="interim">' + interim + '</span>';
+    };
+    recognition.onerror = (e) => {
+      setStatus('webspeech', 'خطأ: ' + (e.error || 'speech'), 'err');
+    };
+    recognition.onend = () => {
+      if (recActive) { try { recognition.start(); } catch (err) {} }
+      else setStatus('webspeech', 'خلص', 'ok');
+    };
+    recognition.start();
+    setStatus('webspeech', 'بيسمع لايف… (سحابة)', 'busy');
+  } catch (e) {
+    setStatus('webspeech', 'مش عارف أشغّلها: ' + (e.message || e), 'err');
+  }
+}
+
+function stopWebSpeech() {
+  if (recognition) { try { recognition.stop(); } catch (e) {} }
+}
+
+// ---- recording ----
+els.rec.addEventListener('click', async () => {
+  if (recActive && recorder && recorder.state === 'recording') {
+    recActive = false;
+    recorder.stop();
+    stopWebSpeech();
+    els.rec.textContent = '🎙️ ابدأ التسجيل';
+    els.rec.classList.remove('rec-on');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      await useAudioBuffer(await blob.arrayBuffer(), 'تسجيل من الميكروفون');
+    };
+    recActive = true;
+    recorder.start();
+    els.rec.textContent = '⏹️ وقف التسجيل';
+    els.rec.classList.add('rec-on');
+    els.meta.textContent = 'بنسجّل… اتكلم وبعدين دوس وقف';
+    startWebSpeech();
+  } catch (e) {
+    els.meta.textContent = 'الميكروفون مش متاح. لازم تسمح للموقع بالمايك، أو ارفع ملف.';
+    console.error(e);
+  }
+});
+
+// ---- model tiles ----
+function runModel(t) {
+  return new Promise((resolve) => {
+    const out = el(t.key, 'out');
+    const stat = el(t.key, 'timing');
+    out.textContent = '';
+    stat.textContent = '';
+    setStatus(t.key, 'بنجهّز…', 'busy');
+
+    const worker = new Worker('worker.js', { type: 'module' });
+    let partial = '';
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      worker.terminate();
+      resolve();
+    };
+
+    worker.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.type === 'progress') {
+        if (d.status === 'progress' && d.progress != null) setStatus(t.key, 'بينزّل النموذج… ' + Math.round(d.progress) + '%', 'busy');
+        else if (d.status === 'done' || d.status === 'ready') setStatus(t.key, 'بيجهّز النموذج…', 'busy');
+      } else if (d.type === 'loaded') {
+        stat.textContent = 'تحميل النموذج: ' + (d.loadMs / 1000).toFixed(1) + ' ث';
+        setStatus(t.key, 'بيفرّغ…', 'busy');
+      } else if (d.type === 'partial') {
+        partial += d.text;
+        out.textContent = partial;
+      } else if (d.type === 'done') {
+        out.textContent = d.text || partial;
+        const ratio = duration > 0 ? (d.inferMs / 1000) / duration : 0;
+        stat.textContent = 'تحميل: ' + (d.loadMs / 1000).toFixed(1) + ' ث · تفريغ: ' + (d.inferMs / 1000).toFixed(1) + ' ث · ' + ratio.toFixed(2) + '× من مدة الصوت';
+        setStatus(t.key, 'خلص', 'ok');
+        finish();
+      } else if (d.type === 'error') {
+        setStatus(t.key, 'خطأ: ' + d.message, 'err');
+        finish();
+      }
+    };
+    worker.onerror = (e) => {
+      setStatus(t.key, 'خطأ في التشغيل: ' + (e.message || 'worker'), 'err');
+      finish();
+    };
+
+    const copy = audio.slice();
+    worker.postMessage({ type: 'run', model: t.model, kind: t.kind, audio: copy }, [copy.buffer]);
+  });
+}
+
+els.run.addEventListener('click', async () => {
+  if (busy || !audio) return;
+  busy = true;
+  els.run.disabled = true;
+  els.rec.disabled = true;
+  els.file.disabled = true;
+  const modelTiles = TILES.filter((t) => !t.link && t.kind !== 'webspeech');
+  for (const t of modelTiles) {
+    await runModel(t);
+  }
+  busy = false;
+  els.run.disabled = false;
+  els.rec.disabled = false;
+  els.file.disabled = false;
+});
+</script>
+</body>
+</html>
