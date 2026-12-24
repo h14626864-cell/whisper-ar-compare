@@ -80,6 +80,8 @@
   <audio id="player" controls hidden></audio>
   <div class="meta" id="meta">مستني صوت…</div>
   <button id="run" class="primary" disabled>شغّل على كل النماذج</button>
+  <button id="preload" style="width:100%;margin-top:10px">⬇️ حمّل كل النماذج دلوقتي</button>
+  <div class="meta" id="preload-meta">إجمالي التحميل ~٣٩٦ ميجا (٤١ + ٧٧ + ٢٨ + ٢٥٠). مفيش حاجة بتتحمّل لوحدها غير لما تدوس.</div>
 </div>
 
 <div class="grid" id="grid"></div>
@@ -112,7 +114,7 @@ const TILES = [
   { key: 'small', n: '٥', name: 'whisper-small', badges: [['local', 'على الجهاز'], ['', '~250 ميجا']], desc: 'أكبر وأدق Whisper بيشتغل في المتصفح. تحميله تقيل على الموبايل.', kind: 'whisper', model: 'Xenova/whisper-small' },
   { key: 'mbase', n: '٦', name: 'moonshine-base-ar', badges: [['link', 'لينك برّه']], desc: 'أكبر من tiny وأحسن، بس مفيش نسخة ONNX للمتصفح.', link: 'https://huggingface.co/spaces/k2-fsa/web-assembly-vad-asr-sherpa-onnx-moonshine-v2-base-ar', linkLabel: 'جرّبه على Space بتاع sherpa-onnx' },
   { key: 'vosk', n: '٧', name: 'Vosk (vosk-browser)', badges: [['link', 'لينك برّه']], desc: 'نموذج عربي بيشتغل في المتصفح، بس الموديل نفسه مش مستضاف هنا.', link: 'https://alphacephei.com/vosk/models', linkLabel: 'موديلات Vosk العربية' },
-  { key: 'wav2vec', n: '٨', name: 'wav2vec2 عربي (CTC)', badges: [['link', 'لينك برّه']], desc: 'مفيش نسخة ONNX منشورة للموديلات العربية دي.', link: 'https://huggingface.co/models?search=wav2vec2%20arabic', linkLabel: 'موديلات wav2vec2 العربية' },
+  { key: 'wav2vec', n: '٨', name: 'wav2vec2 عربي (CTC)', badges: [['link', 'لينك برّه']], desc: 'فيه نسخة ONNX عربية على الهب، بس ناقصة tokenizer فمش بتشتغل في المتصفح.', link: 'https://huggingface.co/models?search=wav2vec2%20arabic', linkLabel: 'موديلات wav2vec2 العربية' },
   { key: 'zipformer', n: '٩', name: 'sherpa-onnx zipformer', badges: [['link', 'لينك برّه']], desc: 'باكدج WASM لكل موديل على حدة، مش بياخد ملفات من موقع تاني.', link: 'https://k2-fsa.github.io/sherpa-onnx/wasm/index.html', linkLabel: 'صفحة sherpa-onnx WASM' },
   { key: 'cohere', n: '١٠', name: 'Cohere Transcribe (عربي)', badges: [['link', 'لينك برّه']], desc: '١٤ لغة منهم العربي، بس النسخ المتاحة int8 لـ sherpa مش ONNX للمتصفح.', link: 'https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026', linkLabel: 'موديل Cohere العربي' },
 ];
@@ -381,6 +383,47 @@ function runModel(t) {
     worker.postMessage({ type: 'run', model: t.model, kind: t.kind, audio: copy }, [copy.buffer]);
   });
 }
+
+function preloadModel(t) {
+  return new Promise((resolve) => {
+    const worker = new Worker('worker.js', { type: 'module' });
+    let finished = false;
+    const finish = () => { if (finished) return; finished = true; worker.terminate(); resolve(); };
+    worker.onmessage = (e) => {
+      const d = e.data || {};
+      if (d.type === 'progress') {
+        if (d.status === 'progress' && d.progress != null) setStatus(t.key, 'بينزّل… ' + Math.round(d.progress) + '%', 'busy');
+        else if (d.status === 'done' || d.status === 'ready') setStatus(t.key, 'بيجهّز…', 'busy');
+      } else if (d.type === 'ready') {
+        setStatus(t.key, 'محفوظ في الكاش (' + (d.loadMs / 1000).toFixed(1) + ' ث)', 'ok');
+        finish();
+      } else if (d.type === 'error') {
+        setStatus(t.key, 'خطأ: ' + d.message, 'err');
+        finish();
+      }
+    };
+    worker.onerror = (e) => { setStatus(t.key, 'خطأ: ' + (e.message || 'worker'), 'err'); finish(); };
+    worker.postMessage({ type: 'preload', model: t.model, dtype: t.dtype || 'q8' });
+  });
+}
+
+document.getElementById('preload').addEventListener('click', async () => {
+  if (busy) return;
+  busy = true;
+  const btn = document.getElementById('preload');
+  const info = document.getElementById('preload-meta');
+  btn.disabled = true;
+  els.run.disabled = true;
+  const list = TILES.filter((t) => !t.link && t.kind !== 'webspeech');
+  for (let i = 0; i < list.length; i++) {
+    info.textContent = 'بنحمّل ' + (i + 1) + ' من ' + list.length + ' · ' + list[i].name;
+    await preloadModel(list[i]);
+  }
+  info.textContent = 'كل النماذج اتحمّلت وبقت محفوظة في الكاش.';
+  btn.disabled = false;
+  els.run.disabled = !audio;
+  busy = false;
+});
 
 els.run.addEventListener('click', async () => {
   if (busy || !audio) return;
