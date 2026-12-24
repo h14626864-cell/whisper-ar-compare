@@ -1,4 +1,4 @@
-import { pipeline, env, WhisperTextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+import { pipeline, env, WhisperTextStreamer, TextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -33,19 +33,34 @@ self.onmessage = async (e) => {
     const loadMs = performance.now() - t0;
     self.postMessage({ type: 'loaded', loadMs });
 
-    const streamer = new WhisperTextStreamer(pipe.tokenizer, {
-      callback_function: (text) => self.postMessage({ type: 'partial', text }),
-      skip_prompt: true,
-    });
+    const onText = (text) => self.postMessage({ type: 'partial', text });
 
+    let out;
     const t1 = performance.now();
-    const out = await pipe(msg.audio, {
-      language: 'ar',
-      task: 'transcribe',
-      chunk_length_s: 30,
-      stride_length_s: 5,
-      streamer,
-    });
+    if (msg.kind === 'whisper') {
+      const streamer = new WhisperTextStreamer(pipe.tokenizer, {
+        callback_function: onText,
+        skip_prompt: true,
+      });
+      out = await pipe(msg.audio, {
+        language: 'ar',
+        task: 'transcribe',
+        chunk_length_s: 30,
+        stride_length_s: 5,
+        streamer,
+      });
+    } else {
+      const streamer = new TextStreamer(pipe.tokenizer, {
+        callback_function: onText,
+        skip_prompt: true,
+        skip_special_tokens: true,
+      });
+      out = await pipe(msg.audio, {
+        chunk_length_s: 30,
+        stride_length_s: 5,
+        streamer,
+      });
+    }
     const inferMs = performance.now() - t1;
     self.postMessage({ type: 'done', text: out.text || '', loadMs, inferMs });
   } catch (err) {
