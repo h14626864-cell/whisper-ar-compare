@@ -161,7 +161,7 @@
 </div>
 
 <div class="card note">
-  العيّنة الصوتية الجاهزة: مقتطف ١٠ ثواني من مقال مقروء بصوت عربي من ويكيميديا كومنز (Riadismet، رخصة CC BY-SA 3.0).
+  العيّنة الصوتية الجاهزة بتتجاب وقت الضغط على الزرار: مقتطف ١٠ ثواني من مقال مقروء بصوت عربي من ويكيميديا كومنز (Riadismet، رخصة CC BY-SA 3.0).
 </div>
 
 <script>
@@ -222,24 +222,28 @@ async function decodeToMono16k(arrayBuffer) {
   return { audio: rendered.getChannelData(0).slice(0), duration: decoded.duration };
 }
 
+function setAudio(audioArr, dur, label, rawBuffer, mime) {
+  audio = audioArr;
+  duration = dur;
+  els.meta.textContent = label + ' · مدة الصوت ' + dur.toFixed(1) + ' ث';
+  els.player.src = URL.createObjectURL(new Blob([rawBuffer], { type: mime || 'audio/mpeg' }));
+  els.player.hidden = false;
+  els.run.disabled = false;
+  els.verdict.style.display = 'none';
+  for (const m of MODELS) {
+    const c = card(m.key);
+    c.out.textContent = '';
+    c.load.textContent = '—';
+    c.infer.textContent = '—';
+    setStatus(m.key, 'جاهز');
+  }
+}
+
 async function useAudioBuffer(arrayBuffer, label, mime) {
   els.meta.textContent = 'بنجهّز الصوت…';
   try {
     const res = await decodeToMono16k(arrayBuffer);
-    audio = res.audio;
-    duration = res.duration;
-    els.meta.textContent = label + ' · مدة الصوت ' + duration.toFixed(1) + ' ث';
-    els.player.src = URL.createObjectURL(new Blob([arrayBuffer], { type: mime || 'audio/mpeg' }));
-    els.player.hidden = false;
-    els.run.disabled = false;
-    els.verdict.style.display = 'none';
-    for (const m of MODELS) {
-      const c = card(m.key);
-      c.out.textContent = '';
-      c.load.textContent = '—';
-      c.infer.textContent = '—';
-      setStatus(m.key, 'جاهز');
-    }
+    setAudio(res.audio, res.duration, label, arrayBuffer, mime);
   } catch (e) {
     els.meta.textContent = 'مش عارف أقرا الملف ده. جرّب ملف تاني (mp3 / wav / m4a).';
     console.error(e);
@@ -252,14 +256,23 @@ els.file.addEventListener('change', async (ev) => {
   await useAudioBuffer(await f.arrayBuffer(), f.name, f.type);
 });
 
+const SAMPLE_URL = 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Leisure_Spoken_Arabic_article.ogg';
+const SAMPLE_START = 4.9;
+const SAMPLE_END = 15.1;
+
 els.sample.addEventListener('click', async () => {
   els.sample.disabled = true;
   els.meta.textContent = 'بنحمّل العيّنة…';
   try {
-    const r = await fetch('sample.mp3');
-    await useAudioBuffer(await r.arrayBuffer(), 'العيّنة الجاهزة', 'audio/mpeg');
+    const r = await fetch(SAMPLE_URL);
+    if (!r.ok) throw new Error('http ' + r.status);
+    const raw = await r.arrayBuffer();
+    const res = await decodeToMono16k(raw);
+    const cut = res.audio.slice(Math.floor(SAMPLE_START * 16000), Math.floor(SAMPLE_END * 16000));
+    setAudio(cut, cut.length / 16000, 'العيّنة الجاهزة (مقتطف)', raw, 'audio/ogg');
   } catch (e) {
-    els.meta.textContent = 'التحميل فشل. جرّب ترفع ملف من جهازك.';
+    els.meta.textContent = 'مش عارف أجيب العيّنة دلوقتي. جرّب ترفع ملف من جهازك.';
+    console.error(e);
   } finally {
     els.sample.disabled = false;
   }
