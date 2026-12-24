@@ -102,7 +102,11 @@
     <label class="btn" for="file" style="text-align:center;line-height:26px">📁 ارفع ملف صوتي</label>
     <input id="file" type="file" accept="audio/*" hidden>
   </div>
-  <button id="sample">جرّب بعيّنة عربية جاهزة</button>
+  <div class="row" style="margin-top:10px">
+    <button data-sample="msa">عيّنة فصحى</button>
+    <button data-sample="eg1">عيّنة مصرية قصيرة</button>
+    <button data-sample="eg2">عيّنة مصرية أطول</button>
+  </div>
   <audio id="player" controls hidden></audio>
   <div class="meta" id="meta">مستني صوت…</div>
   <button id="run" class="primary" disabled>شغّل المقارنة</button>
@@ -161,7 +165,7 @@
 </div>
 
 <div class="card note">
-  العيّنة الصوتية الجاهزة بتتجاب وقت الضغط على الزرار: مقتطف ١٠ ثواني من مقال مقروء بصوت عربي من ويكيميديا كومنز (Riadismet، رخصة CC BY-SA 3.0).
+  العيّنات: «فصحى» مقتطف ١٠ ثواني من مقال مقروء من ويكيميديا كومنز (Riadismet، CC BY-SA 3.0). «مصري» مقاطع من مجموعة FLEURS (ar_eg) من جوجل (CC BY 4.0) — متسجلة بأصوات مصرية، ونصها فصيح مقروء بلكنة مصرية.
 </div>
 
 <script>
@@ -174,7 +178,6 @@ const MODELS = [
 const els = {
   rec: document.getElementById('rec'),
   file: document.getElementById('file'),
-  sample: document.getElementById('sample'),
   player: document.getElementById('player'),
   meta: document.getElementById('meta'),
   run: document.getElementById('run'),
@@ -272,26 +275,37 @@ els.file.addEventListener('change', async (ev) => {
   await useAudioBuffer(await f.arrayBuffer(), f.name, f.type);
 });
 
-const SAMPLE_URL = 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Leisure_Spoken_Arabic_article.ogg';
-const SAMPLE_START = 4.9;
-const SAMPLE_END = 15.1;
+const SAMPLES = {
+  msa: { label: 'عيّنة فصحى (١٠ ث)', url: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Leisure_Spoken_Arabic_article.ogg', start: 4.9, end: 15.1 },
+  eg1: { label: 'عيّنة مصرية قصيرة (٨ ث)', url: 'eg_short.mp3' },
+  eg2: { label: 'عيّنة مصرية أطول (١٥ ث)', url: 'eg_long.mp3' },
+};
 
-els.sample.addEventListener('click', async () => {
-  els.sample.disabled = true;
-  els.meta.textContent = 'بنحمّل العيّنة…';
-  try {
-    const r = await fetch(SAMPLE_URL);
-    if (!r.ok) throw new Error('http ' + r.status);
-    const raw = await r.arrayBuffer();
-    const res = await decodeToMono16k(raw);
-    const cut = res.audio.slice(Math.floor(SAMPLE_START * 16000), Math.floor(SAMPLE_END * 16000));
-    setAudio(cut, cut.length / 16000, 'العيّنة الجاهزة (مقتطف)');
-  } catch (e) {
-    els.meta.textContent = 'مش عارف أجيب العيّنة دلوقتي. جرّب ترفع ملف من جهازك.';
-    console.error(e);
-  } finally {
-    els.sample.disabled = false;
-  }
+document.querySelectorAll('[data-sample]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const s = SAMPLES[btn.dataset.sample];
+    const all = document.querySelectorAll('[data-sample]');
+    all.forEach((b) => { b.disabled = true; });
+    els.meta.textContent = 'بنحمّل العيّنة…';
+    try {
+      const r = await fetch(s.url);
+      if (!r.ok) throw new Error('http ' + r.status);
+      const raw = await r.arrayBuffer();
+      const res = await decodeToMono16k(raw);
+      let cut = res.audio;
+      let dur = res.duration;
+      if (s.end) {
+        cut = res.audio.slice(Math.floor(s.start * 16000), Math.floor(s.end * 16000));
+        dur = cut.length / 16000;
+      }
+      setAudio(cut, dur, s.label);
+    } catch (e) {
+      els.meta.textContent = 'مش عارف أجيب العيّنة دلوقتي. جرّب ترفع ملف من جهازك.';
+      console.error(e);
+    } finally {
+      all.forEach((b) => { b.disabled = false; });
+    }
+  });
 });
 
 els.rec.addEventListener('click', async () => {
