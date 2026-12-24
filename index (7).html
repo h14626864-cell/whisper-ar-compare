@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>تفريغ صوت عربي — Moonshine</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1b2537;
+    --card2: #16202f;
+    --line: #2b3a52;
+    --txt: #eef3fb;
+    --dim: #9fb0c9;
+    --accent: #4ade80;
+    --accent2: #60a5fa;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 18px 14px 40px;
+    background: var(--bg);
+    color: var(--txt);
+    font-family: "Segoe UI", "Noto Naskh Arabic", Tahoma, system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 6px; }
+  .sub { color: var(--dim); margin: 0 0 16px; font-size: .95rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button, .btn {
+    flex: 1 1 auto;
+    min-height: 48px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card2);
+    color: var(--txt);
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 10px 14px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #06240f; border-color: var(--accent); font-weight: 700; }
+  button.rec-on { background: #ef4444; border-color: #ef4444; color: #fff; font-weight: 700; }
+  #run { width: 100%; margin-top: 12px; }
+  audio { width: 100%; margin-top: 12px; }
+  .meta { color: var(--dim); font-size: .9rem; margin-top: 10px; min-height: 1.4em; }
+  .status { font-size: .92rem; color: var(--accent2); min-height: 1.4em; }
+  .status.busy { color: var(--warn); }
+  .status.ok { color: var(--accent); }
+  .status.err { color: #f87171; }
+  .bar { height: 6px; background: var(--card2); border-radius: 6px; overflow: hidden; margin-top: 8px; display: none; }
+  .bar > i { display: block; height: 100%; width: 0%; background: var(--accent2); transition: width .2s; }
+  .out {
+    margin-top: 10px;
+    background: var(--card2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px;
+    min-height: 96px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 1.05rem;
+  }
+  .out:empty::after { content: "لسه مفيش نص…"; color: var(--dim); }
+  .stats { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 1.02rem; }
+  .stat span { color: var(--dim); font-size: .76rem; }
+  .note { color: var(--dim); font-size: .85rem; line-height: 1.7; }
+  .note b { color: var(--txt); }
+  .note ul { padding-inline-start: 18px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+
+<h1>تفريغ صوت عربي</h1>
+<p class="sub">نموذج Moonshine عربي، بيشتغل على جهازك. سجّل أو ارفع ملف أو جرّب عيّنة.</p>
+
+<div class="card">
+  <div class="row">
+    <button id="rec">🎙️ ابدأ التسجيل</button>
+    <label class="btn" for="file" style="text-align:center;line-height:26px">📁 ارفع ملف صوتي</label>
+    <input id="file" type="file" accept="audio/*" hidden>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button data-sample="msa">عيّنة فصحى</button>
+    <button data-sample="eg1">عيّنة مصرية قصيرة</button>
+    <button data-sample="eg2">عيّنة مصرية أطول</button>
+  </div>
+  <audio id="player" controls hidden></audio>
+  <div class="meta" id="meta">مستني صوت…</div>
+  <button id="run" class="primary" disabled>فرّغ الصوت</button>
+</div>
+
+<div class="card">
+  <div class="status" id="status">بنجهّز النموذج…</div>
+  <div class="bar" id="bar"><i></i></div>
+  <div class="out" id="out" dir="rtl"></div>
+  <div class="stats">
+    <div class="stat"><b id="s-dur">—</b><span>مدة الصوت</span></div>
+    <div class="stat"><b id="s-inf">—</b><span>وقت التفريغ</span></div>
+    <div class="stat"><b id="s-ratio">—</b><span>نسبة لمدة الصوت</span></div>
+  </div>
+</div>
+
+<div class="card note">
+  <b>قبل ما تحكم:</b>
+  <ul>
+    <li>النموذج بينزّل من Hugging Face (~28 ميجا) أول مرة بتفتح الصفحة، وبعدها بيبقى في كاش المتصفح.</li>
+    <li>الصفحة بتبدأ تجهّز النموذج أول ما تفتح، فلو استنيت لحد ما يخلص التجهيز أول ضغطة بتطلع نتيجة على طول.</li>
+    <li>التفريغ بيتم على جهازك (WASM)، مفيش سيرفر، والصوت مش بيطلع من الموبايل.</li>
+    <li>النموذج عربي بس ومتدرب على العربي، ومصمم للجمل القصيرة. الأرقام بتتأثر بالموبايل.</li>
+  </ul>
+</div>
+
+<div class="card note">
+  العيّنات: «فصحى» مقتطف ١٠ ثواني من مقال مقروء من ويكيميديا كومنز (Riadismet، CC BY-SA 3.0). «مصري» مقاطع من مجموعة FLEURS (ar_eg) من جوجل (CC BY 4.0) — متسجلة بأصوات مصرية، ونصها فصيح مقروء بلكنة مصرية.
+</div>
+
+<script>
+const WORKER_SRC = `
+import { pipeline, env, TextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+let pipe = null;
+self.onmessage = async (e) => {
+  const m = e.data || {};
+  try {
+    if (m.type === 'init') {
+      env.allowRemoteModels = true;
+      env.allowLocalModels = false;
+      if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+        env.backends.onnx.wasm.numThreads = 1;
+      }
+      const t0 = performance.now();
+      pipe = await pipeline('automatic-speech-recognition', 'onnx-community/moonshine-tiny-ar-ONNX', {
+        dtype: 'q8',
+        device: 'wasm',
+        progress_callback: (p) => self.postMessage({ type: 'progress', status: p.status, progress: p.progress, file: p.file }),
+      });
+      self.postMessage({ type: 'ready', loadMs: performance.now() - t0 });
+      return;
+    }
+    if (m.type === 'run') {
+      if (!pipe) throw new Error('النموذج لسه بيجهّز');
+      const t1 = performance.now();
+      const out = await pipe(m.audio);
+      self.postMessage({ type: 'done', text: out.text || '', inferMs: performance.now() - t1 });
+    }
+  } catch (err) {
+    self.postMessage({ type: 'error', message: String((err && err.message) || err) });
+  }
+};
+`;
+
+const els = {
+  rec: document.getElementById('rec'),
+  file: document.getElementById('file'),
+  player: document.getElementById('player'),
+  meta: document.getElementById('meta'),
+  run: document.getElementById('run'),
+  status: document.getElementById('status'),
+  bar: document.getElementById('bar'),
+  barFill: document.querySelector('#bar > i'),
+  out: document.getElementById('out'),
+  dur: document.getElementById('s-dur'),
+  inf: document.getElementById('s-inf'),
+  ratio: document.getElementById('s-ratio'),
+};
+
+let audio = null;
+let duration = 0;
+let ready = false;
+let busy = false;
+let recorder = null;
+let chunks = [];
+let worker = null;
+
+function setStatus(text, cls) {
+  els.status.textContent = text;
+  els.status.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function fmtSec(ms) {
+  return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + ' ث';
+}
+
+const workerUrl = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+worker = new Worker(workerUrl, { type: 'module' });
+
+worker.onmessage = (e) => {
+  const d = e.data || {};
+  if (d.type === 'progress') {
+    if (d.status === 'progress' && d.progress != null) {
+      els.bar.style.display = 'block';
+      els.barFill.style.width = Math.round(d.progress) + '%';
+      setStatus('بنجهّز النموذج… ' + Math.round(d.progress) + '%', 'busy');
+    }
+  } else if (d.type === 'ready') {
+    ready = true;
+    els.bar.style.display = 'none';
+    setStatus('النموذج جاهز (' + fmtSec(d.loadMs) + ') — اضغط فرّغ الصوت', 'ok');
+    els.run.disabled = !audio || busy;
+  } else if (d.type === 'partial') {
+    els.out.textContent += d.text;
+  } else if (d.type === 'done') {
+    if (d.text) els.out.textContent = d.text;
+    els.inf.textContent = fmtSec(d.inferMs);
+    if (duration > 0) els.ratio.textContent = ((d.inferMs / 1000) / duration).toFixed(2) + '×';
+    setStatus('خلص في ' + fmtSec(d.inferMs), 'ok');
+    busy = false;
+    els.run.disabled = !ready;
+    els.rec.disabled = false;
+    els.file.disabled = false;
+  } else if (d.type === 'error') {
+    setStatus('خطأ: ' + d.message, 'err');
+    busy = false;
+    els.run.disabled = !ready || !audio;
+    els.rec.disabled = false;
+    els.file.disabled = false;
+  }
+};
+worker.onerror = (e) => setStatus('خطأ في التشغيل: ' + (e.message || 'worker'), 'err');
+
+worker.postMessage({ type: 'init', base: new URL('models/', location.href).href });
+
+function wavBlob(samples, sr) {
+  const len = samples.length;
+  const buf = new ArrayBuffer(44 + len * 2);
+  const v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); w(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) {
+    const x = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+async function decodeToMono16k(arrayBuffer) {
+  const tmp = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await tmp.decodeAudioData(arrayBuffer.slice(0));
+  if (tmp.close) tmp.close();
+  const len = Math.max(1, Math.ceil(decoded.duration * 16000));
+  const off = new OfflineAudioContext(1, len, 16000);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start();
+  const rendered = await off.startRendering();
+  return { audio: rendered.getChannelData(0).slice(0), duration: decoded.duration };
+}
+
+function setAudio(audioArr, dur, label) {
+  audio = audioArr;
+  duration = dur;
+  els.meta.textContent = label + ' · مدة الصوت ' + dur.toFixed(1) + ' ث';
+  els.player.src = URL.createObjectURL(wavBlob(audioArr, 16000));
+  els.player.hidden = false;
+  els.out.textContent = '';
+  els.inf.textContent = '—';
+  els.ratio.textContent = '—';
+  els.dur.textContent = dur.toFixed(1) + ' ث';
+  els.run.disabled = !ready;
+}
+
+async function useAudioBuffer(arrayBuffer, label) {
+  els.meta.textContent = 'بنجهّز الصوت…';
+  try {
+    const res = await decodeToMono16k(arrayBuffer);
+    setAudio(res.audio, res.duration, label);
+  } catch (e) {
+    els.meta.textContent = 'مش عارف أقرا الملف ده. جرّب ملف تاني (mp3 / wav / m4a).';
+    console.error(e);
+  }
+}
+
+els.file.addEventListener('change', async (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  await useAudioBuffer(await f.arrayBuffer(), f.name);
+});
+
+const SAMPLES = {
+  msa: { label: 'عيّنة فصحى (١٠ ث)', url: 'https://upload.wikimedia.org/wikipedia/commons/b/bc/Leisure_Spoken_Arabic_article.ogg', start: 4.9, end: 15.1 },
+  eg1: { label: 'عيّنة مصرية قصيرة (٨ ث)', url: 'eg_short.mp3' },
+  eg2: { label: 'عيّنة مصرية أطول (١٥ ث)', url: 'eg_long.mp3' },
+};
+
+document.querySelectorAll('[data-sample]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const s = SAMPLES[btn.dataset.sample];
+    const all = document.querySelectorAll('[data-sample]');
+    all.forEach((b) => { b.disabled = true; });
+    els.meta.textContent = 'بنحمّل العيّنة…';
+    try {
+      const r = await fetch(s.url);
+      if (!r.ok) throw new Error('http ' + r.status);
+      const raw = await r.arrayBuffer();
+      const res = await decodeToMono16k(raw);
+      let cut = res.audio;
+      let dur = res.duration;
+      if (s.end) {
+        cut = res.audio.slice(Math.floor(s.start * 16000), Math.floor(s.end * 16000));
+        dur = cut.length / 16000;
+      }
+      setAudio(cut, dur, s.label);
+    } catch (e) {
+      els.meta.textContent = 'مش عارف أجيب العيّنة دلوقتي. جرّب ترفع ملف من جهازك.';
+      console.error(e);
+    } finally {
+      all.forEach((b) => { b.disabled = false; });
+    }
+  });
+});
+
+els.rec.addEventListener('click', async () => {
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      els.rec.textContent = '🎙️ ابدأ التسجيل';
+      els.rec.classList.remove('rec-on');
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      await useAudioBuffer(await blob.arrayBuffer(), 'تسجيل من الميكروفون');
+    };
+    recorder.start();
+    els.rec.textContent = '⏹️ وقف التسجيل';
+    els.rec.classList.add('rec-on');
+    els.meta.textContent = 'بنسجّل… اتكلم وبعدين دوس وقف';
+  } catch (e) {
+    els.meta.textContent = 'الميكروفون مش متاح. لازم تسمح للموقع بالمايك، أو ارفع ملف.';
+    console.error(e);
+  }
+});
+
+els.run.addEventListener('click', () => {
+  if (busy || !audio || !ready) return;
+  busy = true;
+  els.run.disabled = true;
+  els.rec.disabled = true;
+  els.file.disabled = true;
+  els.out.textContent = '';
+  els.inf.textContent = '—';
+  els.ratio.textContent = '—';
+  setStatus('بيفرّغ…', 'busy');
+  const copy = audio.slice();
+  worker.postMessage({ type: 'run', audio: copy }, [copy.buffer]);
+});
+</script>
+</body>
+</html>
