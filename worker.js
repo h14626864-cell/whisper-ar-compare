@@ -1,4 +1,4 @@
-import { pipeline, env, WhisperTextStreamer, TextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+import { pipeline, env, WhisperTextStreamer } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;
@@ -50,15 +50,12 @@ self.onmessage = async (e) => {
         streamer,
       });
     } else {
-      const streamer = new TextStreamer(pipe.tokenizer, {
-        callback_function: onText,
-        skip_prompt: true,
-        skip_special_tokens: true,
-      });
+      // Moonshine: no streamer - this transformers.js build does not expose a
+      // tokenizer on the ASR pipeline for this model, and TextStreamer would
+      // read all_special_ids off null.
       out = await pipe(msg.audio, {
         chunk_length_s: 30,
         stride_length_s: 5,
-        streamer,
       });
     }
     const inferMs = performance.now() - t1;
