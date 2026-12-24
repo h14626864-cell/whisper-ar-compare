@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>مقارنة نموذجين Whisper على صوت عربي</title>
+<title>مقارنة ٣ نماذج تفريغ صوت عربي</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -27,7 +27,7 @@
     font-size: 17px;
     line-height: 1.6;
   }
-  h1 { font-size: 1.45rem; margin: 0 0 6px; }
+  h1 { font-size: 1.4rem; margin: 0 0 6px; }
   .sub { color: var(--dim); margin: 0 0 16px; font-size: .95rem; }
   .card {
     background: var(--card);
@@ -57,9 +57,10 @@
   audio { width: 100%; margin-top: 12px; }
   .meta { color: var(--dim); font-size: .9rem; margin-top: 10px; min-height: 1.4em; }
   .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
-  @media (min-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } }
-  .model h2 { font-size: 1.05rem; margin: 0; }
-  .model .size { color: var(--dim); font-size: .85rem; }
+  @media (min-width: 820px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+  .model h2 { font-size: 1.02rem; margin: 0; }
+  .model .size { color: var(--dim); font-size: .82rem; }
+  .model .what { color: var(--accent2); font-size: .8rem; margin-top: 4px; }
   .status { margin-top: 10px; font-size: .9rem; color: var(--accent2); min-height: 1.4em; }
   .status.busy { color: var(--warn); }
   .status.ok { color: var(--accent); }
@@ -92,7 +93,7 @@
 </head>
 <body>
 
-<h1>مقارنة نموذجين Whisper</h1>
+<h1>مقارنة ٣ نماذج تفريغ صوت عربي</h1>
 <p class="sub">سجّل من الميكروفون أو ارفع ملف صوتي، وشوف نص كل نموذج ووقته جنب بعض.</p>
 
 <div class="card">
@@ -109,7 +110,8 @@
 
 <div class="grid">
   <section class="card model" id="card-tiny">
-    <h2>الصغير · whisper-tiny</h2>
+    <h2>١ · whisper-tiny</h2>
+    <div class="what">أصغر Whisper: أسرع، ودقته أقل</div>
     <div class="size">بينزّل ~41 ميجا أول مرة</div>
     <div class="status" data-status>جاهز</div>
     <div class="out" data-out dir="rtl"></div>
@@ -120,8 +122,21 @@
   </section>
 
   <section class="card model" id="card-base">
-    <h2>الكبير · whisper-base</h2>
+    <h2>٢ · whisper-base</h2>
+    <div class="what">Whisper أكبر: دقة أعلى، وأبطأ</div>
     <div class="size">بينزّل ~77 ميجا أول مرة</div>
+    <div class="status" data-status>جاهز</div>
+    <div class="out" data-out dir="rtl"></div>
+    <div class="stats">
+      <div class="stat"><b data-load>—</b><span>تحميل النموذج</span></div>
+      <div class="stat"><b data-infer>—</b><span>وقت التفريغ</span></div>
+    </div>
+  </section>
+
+  <section class="card model" id="card-moonshine">
+    <h2>٣ · moonshine-tiny-ar</h2>
+    <div class="what">مش Whisper: عربي بس، مصمم للجمل القصيرة</div>
+    <div class="size">بينزّل ~28 ميجا أول مرة</div>
     <div class="status" data-status>جاهز</div>
     <div class="out" data-out dir="rtl"></div>
     <div class="stats">
@@ -136,22 +151,24 @@
 <div class="card note">
   <b>قبل ما تحكم:</b>
   <ul>
-    <li>أول مرة بتفتح الصفحة، المتصفح بينزّل النموذج من النت (~41 ميجا للصغير، ~77 ميجا للكبير). بعد كده بيبقى محفوظ في كاش المتصفح.</li>
-    <li>أول تشغيل أبطأ من اللي بعده: التحميل وتجهيز النموذج بيحصلوا مرة واحدة بس، والأرقام اللي فوق بتفصل التحميل عن وقت التفريغ.</li>
+    <li>أول مرة بتفتح الصفحة، المتصفح بينزّل النموذج من النت (~41 ميجا للصغير، ~77 ميجا للتاني، ~28 ميجا للتالت). بعد كده بيبقى محفوظ في كاش المتصفح.</li>
+    <li>أول تشغيل أبطأ من اللي بعده: التحميل وتجهيز النموذج بيحصلوا مرة واحدة بس، والأرقام بتفصل التحميل عن وقت التفريغ.</li>
     <li>التفريغ بيتم على جهازك نفسه (WASM)، مفيش أي سيرفر، والصوت مش بيطلع من الموبايل.</li>
     <li>الأرقام بتتأثر بالموبايل: أول تشغيل على جهاز بطيء ممكن يبقى أضعاف اللي هنا.</li>
-    <li>النسخ اللي شغالة هنا مضغوطة (int8) عشان تشتغل في المتصفح: ٤١ و٧٧ ميجا. رقم الـ140 ميجا اللي بتشوفه في مكان تاني هو حجم نسخة base الأصلية غير مضغوطة.</li>
+    <li>النموذجين الأول والتاني Whisper ومضغوطين (int8) عشان يشتغلوا في المتصفح: ٤١ و٧٧ ميجا. رقم الـ140 ميجا اللي بتشوفه في مكان تاني هو حجم نسخة base الأصلية غير مضغوطة.</li>
+    <li>النموذج التالت مش Whisper: ده Moonshine من Useful Sensors، متدرب على العربي بس، مفيش فيه إعداد لغة أصلاً، وأحسن في الجمل القصيرة. هنا التلاتة بيشتغلوا على المقطع كله مرة واحدة.</li>
   </ul>
 </div>
 
 <div class="card note">
-  العيّنة الصوتية الجاهزة: مقتطف ١١ ثانية من مقال مقروء بصوت عربي من ويكيميديا كومنز (Riadismet، رخصة CC BY-SA 3.0).
+  العيّنة الصوتية الجاهزة: مقتطف ١٠ ثواني من مقال مقروء بصوت عربي من ويكيميديا كومنز (Riadismet، رخصة CC BY-SA 3.0).
 </div>
 
 <script>
 const MODELS = [
-  { key: 'tiny', id: 'Xenova/whisper-tiny' },
-  { key: 'base', id: 'Xenova/whisper-base' },
+  { key: 'tiny', id: 'Xenova/whisper-tiny', kind: 'whisper' },
+  { key: 'base', id: 'Xenova/whisper-base', kind: 'whisper' },
+  { key: 'moonshine', id: 'onnx-community/moonshine-tiny-ar-ONNX', kind: 'moonshine' },
 ];
 
 const els = {
@@ -164,8 +181,8 @@ const els = {
   verdict: document.getElementById('verdict'),
 };
 
-let audio = null;      // Float32Array @ 16k mono
-let duration = 0;      // seconds
+let audio = null;
+let duration = 0;
 let busy = false;
 let recorder = null;
 let chunks = [];
@@ -326,7 +343,7 @@ function runModel(m) {
     };
 
     const copy = audio.slice();
-    worker.postMessage({ type: 'run', model: m.id, audio: copy }, [copy.buffer]);
+    worker.postMessage({ type: 'run', model: m.id, kind: m.kind, audio: copy }, [copy.buffer]);
   });
 }
 
@@ -341,15 +358,16 @@ els.run.addEventListener('click', async () => {
   const t0 = performance.now();
   for (const m of MODELS) {
     await runModel(m);
-    const c = card(m.key);
-    const v = parseFloat(c.infer.textContent);
+    const v = parseFloat(card(m.key).infer.textContent);
     if (!isNaN(v)) times[m.key] = v;
   }
   const total = (performance.now() - t0) / 1000;
-  if (times.tiny && times.base) {
-    const faster = times.tiny < times.base ? 'الصغير' : 'الكبير';
-    const factor = (Math.max(times.tiny, times.base) / Math.min(times.tiny, times.base)).toFixed(1);
-    els.verdict.textContent = 'النموذج ' + faster + ' كان أسرع ' + factor + '× في التفريغ. الاتنين خلصوا في ' + total.toFixed(1) + ' ث على الجهاز ده.';
+  const keys = Object.keys(times);
+  if (keys.length > 1) {
+    const sorted = keys.slice().sort((a, b) => times[a] - times[b]);
+    const fast = sorted[0], slow = sorted[sorted.length - 1];
+    const factor = (times[slow] / times[fast]).toFixed(1);
+    els.verdict.textContent = 'الأسرع في التفريغ: ' + fast + ' (' + times[fast].toFixed(1) + ' ث) — أسرع ' + factor + '× من ' + slow + '. التلاتة خلصوا في ' + total.toFixed(1) + ' ث. قارن النصوص فوق عشان تختار.';
     els.verdict.style.display = 'block';
   }
   busy = false;
