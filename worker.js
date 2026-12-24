@@ -8,31 +8,41 @@ if (env.backends && env.backends.onnx && env.backends.onnx.wasm) {
 
 let pipe = null;
 
+async function ensurePipe(model, dtype) {
+  if (!pipe) {
+    pipe = await pipeline('automatic-speech-recognition', model, {
+      dtype: dtype || 'q8',
+      device: 'wasm',
+      progress_callback: (p) => {
+        self.postMessage({
+          type: 'progress',
+          status: p.status,
+          file: p.file,
+          progress: p.progress,
+          loaded: p.loaded,
+          total: p.total,
+        });
+      },
+    });
+  }
+  return pipe;
+}
+
 self.onmessage = async (e) => {
   const msg = e.data || {};
-  if (msg.type !== 'run') return;
+  if (msg.type !== 'run' && msg.type !== 'preload') return;
 
   try {
     const t0 = performance.now();
-    if (!pipe) {
-      pipe = await pipeline('automatic-speech-recognition', msg.model, {
-        dtype: 'q8',
-        device: 'wasm',
-        progress_callback: (p) => {
-          self.postMessage({
-            type: 'progress',
-            status: p.status,
-            file: p.file,
-            progress: p.progress,
-            loaded: p.loaded,
-            total: p.total,
-          });
-        },
-      });
-    }
+    await ensurePipe(msg.model, msg.dtype);
     const loadMs = performance.now() - t0;
-    self.postMessage({ type: 'loaded', loadMs });
 
+    if (msg.type === 'preload') {
+      self.postMessage({ type: 'ready', loadMs });
+      return;
+    }
+
+    self.postMessage({ type: 'loaded', loadMs });
     const onText = (text) => self.postMessage({ type: 'partial', text });
 
     let out;
@@ -50,9 +60,6 @@ self.onmessage = async (e) => {
         streamer,
       });
     } else {
-      // Moonshine: no streamer - this transformers.js build does not expose a
-      // tokenizer on the ASR pipeline for this model, and TextStreamer would
-      // read all_special_ids off null.
       out = await pipe(msg.audio, {
         chunk_length_s: 30,
         stride_length_s: 5,
